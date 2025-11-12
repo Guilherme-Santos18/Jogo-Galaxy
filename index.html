@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Galáxia do Saber - Jogo Educacional</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+body{font-family:'Fredoka',sans-serif;background:#0f172a;color:white;overflow:hidden;user-select:none;touch-action:manipulation;}
+.stars{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:0;}
+@keyframes float{0%{transform:translateY(0);}50%{transform:translateY(-10px);}100%{transform:translateY(0);}}
+.animate-float{animation:float 3s ease-in-out infinite;}
+@keyframes popIn{0%{transform:scale(.8);opacity:0;}100%{transform:scale(1);opacity:1;}}
+.pop-in{animation:popIn .3s cubic-bezier(.175,.885,.32,1.275) forwards;}
+.game-card{background:rgba(30,41,59,.95);backdrop-filter:blur(12px);border:2px solid rgba(148,163,184,.2);box-shadow:0 10px 30px -5px rgba(0,0,0,.6);}
+.btn-answer{transition:.2s;}
+.btn-answer:active{transform:scale(.98);}
+.modal-overlay{background:rgba(15,23,42,.85);backdrop-filter:blur(5px);}
+.z-bg{z-index:0}.z-ui{z-index:10}.z-modal{z-index:100}
+</style>
+</head>
+<body class="h-screen w-screen flex items-center justify-center bg-slate-900">
+<canvas id="starCanvas" class="stars z-bg"></canvas>
+
+<main id="gameContainer" class="relative w-full max-w-md h-full max-h-[900px] flex flex-col justify-between p-4 z-ui">
+
+<!-- 🏠 TELA INICIAL -->
+<section id="view-home" class="flex flex-col items-center justify-center h-full text-center space-y-8">
+<div class="animate-float">
+<h1 class="text-5xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-purple-400 to-pink-600 drop-shadow-lg">GALÁXIA<br>DO SABER</h1>
+<div class="text-6xl mt-4">🚀</div>
+</div>
+<p class="text-slate-300 text-lg max-w-xs">Aprenda jogando! Onde cada erro é uma chance de descobrir algo novo.</p>
+<button onclick="App.startGame()" class="glow-effect bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-600 hover:to-purple-700 text-white font-bold py-4 px-12 rounded-full text-xl transition active:scale-95 shadow-lg border border-indigo-400">JOGAR</button>
+<button id="continueBtn" onclick="App.continueGame()" class="hidden bg-slate-700 hover:bg-slate-600 text-slate-200 font-bold py-4 px-12 rounded-full text-xl transition active:scale-95 shadow-lg border border-slate-500">CONTINUAR 🚀</button>
+<div class="text-xs text-slate-500 absolute bottom-4">Versão Educativa 2.1</div>
+</section>
+
+<!-- 🪐 MAPA -->
+<section id="view-map" class="hidden flex-col h-full pt-8 pb-4">
+<h2 class="text-3xl font-bold text-center mb-6">Escolha a Missão</h2>
+<div class="flex-1 grid grid-cols-1 gap-4 overflow-y-auto px-2">
+<div onclick="App.selectMode('science')" class="game-card p-5 rounded-2xl flex items-center gap-4 cursor-pointer hover:bg-slate-800 transition pop-in"><div class="bg-green-500 p-4 rounded-xl text-3xl shadow-lg shadow-green-500/30">🧬</div><div><h3 class="text-xl font-bold">Ciências</h3><p class="text-sm text-slate-400">O mundo e o universo.</p></div></div>
+<div onclick="App.selectMode('portuguese')" class="game-card p-5 rounded-2xl flex items-center gap-4 cursor-pointer hover:bg-slate-800 transition pop-in"><div class="bg-yellow-500 p-4 rounded-xl text-3xl shadow-lg shadow-yellow-500/30">📚</div><div><h3 class="text-xl font-bold">Português</h3><p class="text-sm text-slate-400">Palavras e significados.</p></div></div>
+<div onclick="App.selectMode('math')" class="game-card p-5 rounded-2xl flex items-center gap-4 cursor-pointer hover:bg-slate-800 transition pop-in"><div class="bg-blue-500 p-4 rounded-xl text-3xl shadow-lg shadow-blue-500/30">🔢</div><div><h3 class="text-xl font-bold">Matemática</h3><p class="text-sm text-slate-400">Desafios numéricos.</p></div></div>
+</div>
+<button onclick="App.showView('home')" class="mt-4 text-slate-400 hover:text-white transition">← Voltar para Base</button>
+</section>
+
+<!-- 🎮 JOGO -->
+<section id="view-game" class="hidden flex-col h-full pt-4 relative">
+<div class="flex items-center bg-slate-800/80 p-3 rounded-xl border border-slate-700 mb-6 shadow-lg">
+<button onclick="App.quitGame()" class="text-2xl px-3 py-1 rounded-lg text-slate-300 hover:bg-slate-700 active:scale-95">⬅️</button>
+<button onclick="App.saveAndExit()" class="ml-2 text-2xl px-3 py-1 rounded-lg text-slate-300 hover:bg-slate-700 active:scale-95">💾</button>
+<div class="flex flex-1 justify-end items-center gap-4">
+<div class="flex items-center gap-2"><span class="text-yellow-400 text-xl">⭐</span><span id="scoreDisplay" class="font-bold text-xl">0</span></div>
+<div class="flex items-center gap-2"><span class="text-red-400 text-xl">❤️</span><span id="livesDisplay" class="font-bold text-xl">3</span></div>
+</div></div>
+
+<div class="flex-1 flex flex-col items-center justify-start overflow-y-auto">
+<div id="questionContainer" class="game-card w-full p-6 rounded-3xl text-center mb-6 mt-4 relative">
+<span id="categoryIcon" class="text-3xl absolute -top-5 left-1/2 transform -translate-x-1/2 bg-slate-900 p-2 rounded-full border border-slate-700 shadow-xl">🚀</span>
+<h3 id="questionText" class="text-2xl font-bold">...</h3></div>
+<div id="answersGrid" class="grid grid-cols-1 w-full gap-3 pb-4"></div>
+</div>
+<div class="w-full bg-slate-800 h-3 rounded-full mt-2 overflow-hidden border border-slate-700">
+<div id="timerBar" class="bg-gradient-to-r from-green-400 to-blue-500 h-full w-full transition-all"></div>
+</div>
+</section>
+
+<!-- 🏁 RESULTADO -->
+<section id="view-result" class="hidden flex-col items-center justify-center h-full text-center space-y-6">
+<div class="text-8xl mb-4 animate-bounce" id="resultEmoji">🏆</div>
+<h2 id="resultTitle" class="text-4xl font-bold">Fim de Jogo!</h2>
+<div class="game-card p-6 rounded-2xl w-full max-w-xs">
+<p class="text-slate-400 uppercase text-xs tracking-widest mb-1">Pontos</p>
+<div id="finalScore" class="text-6xl font-bold text-yellow-400 mb-4">0</div>
+<p id="feedbackText" class="text-sm text-slate-300">Muito bem!</p>
+</div>
+<div class="flex flex-col gap-3 w-full max-w-xs">
+<button onclick="App.showView('map')" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 px-6 rounded-xl transition">Jogar Novamente</button>
+<button onclick="App.showView('home')" class="bg-slate-700 hover:bg-slate-600 text-slate-200 font-bold py-3 px-6 rounded-xl transition">Sair</button>
+</div>
+</section>
+</main>
+
+<!-- 💡 EXPLICAÇÃO -->
+<div id="explanationModal" class="fixed inset-0 hidden items-center justify-center z-modal modal-overlay p-4 opacity-0 transition">
+<div class="game-card w-full max-w-md p-6 rounded-3xl text-center transform scale-95 transition" id="modalContent">
+<div id="modalIcon" class="text-6xl mb-4">💡</div>
+<h3 id="modalTitle" class="text-2xl font-bold mb-2">Explicação</h3>
+<p id="modalText" class="text-slate-200 text-lg mb-6">Aqui vai a explicação educativa.</p>
+<button onclick="App.closeExplanation()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 rounded-xl">Entendi! Continuar ➡</button>
+</div>
+</div>
+
+<script>
+const QUESTION_DB={science:[{q:"Por que o dia vira noite?",a:["Rotação da Terra","O Sol apaga","A Lua cobre o Sol","Translação"],correct:0,explanation:"A Terra gira em torno de si mesma (rotação)."},
+{q:"Qual destes animais põe ovos?",a:["Galinha","Vaca","Cachorro","Gato"],correct:0,explanation:"A galinha é uma ave e ovípara."}],
+portuguese:[{q:"O contrário de 'rápido' é:",a:["Lento","Veloz","Correndo","Forte"],correct:0,explanation:"Antônimos são palavras opostas."},
+{q:"Qual palavra está escrita certo?",a:["Pássaro","Passaro","Pásaro","Páçaro"],correct:0,explanation:"Pássaro tem acento no 'á' e usa 'ss'."}]};
+const CONSTANTS={MAX_LIVES:3,TIME_PER_QUESTION:20,SCORE_PER_RIGHT:100};
+const Audio={synth:null,init(){if(!this.synth){this.synth=new Tone.PolySynth(Tone.Synth).toDestination();this.synth.volume.value=-8;}Tone.start();},playSound(t){if(!this.synth)return;const n=Tone.now();if(t==="correct")this.synth.triggerAttackRelease(["C5","E5","G5"],"8n",n);if(t==="wrong")this.synth.triggerAttackRelease(["G3","C3"],"4n",n);if(t==="click")this.synth.triggerAttackRelease("C5","32n",n);if(t==="win")this.synth.triggerAttackRelease(["C4","E4","G4","C5"],"8n");}};
+const GameState={currentMode:null,score:0,lives:3,timer:100,timerInterval:null,currentQuestion:null,isPlaying:false};
+const App={
+init(){this.setupParticles();window.addEventListener('resize',()=>document.body.style.height=window.innerHeight+'px');this.updateContinueButton();},
+startGame(){Audio.init();Audio.playSound('click');this.showView('map');},
+showView(id){['home','map','game','result'].forEach(v=>{const e=document.getElementById('view-'+v);e.classList.add('hidden');e.classList.remove('flex');});const t=document.getElementById('view-'+id);t.classList.remove('hidden');t.classList.add('flex','pop-in');setTimeout(()=>t.classList.remove('pop-in'),500);},
+selectMode(m){Audio.playSound('click');GameState.currentMode=m;GameState.score=0;GameState.lives=CONSTANTS.MAX_LIVES;this.updateHUD();this.showView('game');this.nextTurn();},
+quitGame(){Audio.playSound('click');if(GameState.timerInterval)clearInterval(GameState.timerInterval);GameState.isPlaying=false;this.showView('map');},
+saveAndExit(){Audio.playSound('click');const save={mode:GameState.currentMode,score:GameState.score,lives:GameState.lives};localStorage.setItem('galaxiaSave',JSON.stringify(save));alert("Progresso salvo! Você pode continuar depois.");this.showView('home');this.updateContinueButton();},
+continueGame(){const s=localStorage.getItem('galaxiaSave');if(!s)return;const d=JSON.parse(s);GameState.currentMode=d.mode;GameState.score=d.score;GameState.lives=d.lives;this.updateHUD();this.showView('game');this.nextTurn();},
+updateContinueButton(){const b=document.getElementById('continueBtn');const s=localStorage.getItem('galaxiaSave');if(s)b.classList.remove('hidden');else b.classList.add('hidden');},
+nextTurn(){if(GameState.lives<=0){this.endGame();return;}GameState.isPlaying=true;this.generateQuestion();this.startTimer();this.renderQuestion();},
+generateQuestion(){const m=GameState.currentMode;if(m==="math"){const op=Math.random()>.5?'+':'-';let a=Math.floor(Math.random()*15)+5,b=Math.floor(Math.random()*10)+1,res=op==='+'?a+b:a-b;let wrongs=new Set();while(wrongs.size<3){let w=res+(Math.floor(Math.random()*10)-5);if(w!==res&&w>0)wrongs.add(w);}const opts=[res,...wrongs];opts.sort(()=>Math.random()-.5);GameState.currentQuestion={text:`${a} ${op} ${b} = ?`,answers:opts,correctIndex:opts.indexOf(res),icon:'🔢',explanation:op==='+'?`Somar é juntar! ${a}+${b}=${res}.`:`Subtrair é tirar. ${a}-${b}=${res}.`};}
+else{const list=QUESTION_DB[m];const item=list[Math.floor(Math.random()*list.length)];const ans=[...item.a];const correct=item.a[item.correct];ans.sort(()=>Math.random()-.5);GameState.currentQuestion={text:item.q,answers:ans,correctIndex:ans.indexOf(correct),icon:m==='science'?'🧬':'📚',explanation:item.explanation};}},
+renderQuestion(){const q=GameState.currentQuestion;document.getElementById('questionText').innerText=q.text;document.getElementById('categoryIcon').innerText=q.icon;const grid=document.getElementById('answersGrid');grid.innerHTML='';q.answers.forEach((a,i)=>{const b=document.createElement('button');b.innerText=a;b.className="btn-answer w-full bg-slate-700 hover:bg-slate-600 text-white font-semibold py-4 rounded-xl";b.onclick=()=>this.handleAnswer(i,b);grid.appendChild(b);});},
+handleAnswer(i,btn){if(!GameState.isPlaying)return;GameState.isPlaying=false;clearInterval(GameState.timerInterval);const ok=i===GameState.currentQuestion.correctIndex;const all=document.querySelectorAll('#answersGrid button');const correctBtn=all[GameState.currentQuestion.correctIndex];if(ok){btn.className="w-full bg-green-500 text-white font-bold py-4 rounded-xl";Audio.playSound('correct');GameState.score+=Math.floor(CONSTANTS.SCORE_PER_RIGHT*(GameState.timer/100));this.showExplanation(true);}else{btn.className="w-full bg-red-500 text-white font-bold py-4 rounded-xl";correctBtn.classList.add('opacity-50','bg-green-700');Audio.playSound('wrong');GameState.lives--;this.showExplanation(false);}this.updateHUD();},
+showExplanation(ok){const modal=document.getElementById('explanationModal'),c=document.getElementById('modalContent'),ic=document.getElementById('modalIcon'),t=document.getElementById('modalTitle'),txt=document.getElementById('modalText');modal.classList.remove('hidden');setTimeout(()=>{modal.classList.remove('opacity-0');c.classList.add('scale-100');},10);if(ok){ic.innerText="🎉";t.innerText="Resposta certa!";t.className="text-2xl font-bold text-green-400 mb-2";}else{ic.innerText="🤔";t.innerText="Não foi dessa vez...";t.className="text-2xl font-bold text-yellow-400 mb-2";}txt.innerHTML="<strong>A resposta correta é importante porque:</strong><br><br>"+GameState.currentQuestion.explanation;},
+closeExplanation(){const m=document.getElementById('explanationModal'),c=document.getElementById('modalContent');Audio.playSound('click');m.classList.add('opacity-0');c.classList.remove('scale-100');c.classList.add('scale-95');setTimeout(()=>{m.classList.add('hidden');this.nextTurn();},300);},
+startTimer(){GameState.timer=100;const bar=document.getElementById('timerBar');if(GameState.timerInterval)clearInterval(GameState.timerInterval);GameState.timerInterval=setInterval(()=>{GameState.timer-=100/(CONSTANTS.TIME_PER_QUESTION*10);bar.style.width=Math.max(0,GameState.timer)+"%";if(GameState.timer<=0){clearInterval(GameState.timerInterval);this.handleTimeOut();}},100);},
+handleTimeOut(){GameState.lives--;Audio.playSound('wrong');this.updateHUD();this.showExplanation(false);},
+updateHUD(){document.getElementById('scoreDisplay').innerText=GameState.score;document.getElementById('livesDisplay').innerText=GameState.lives;},
+endGame(){Audio.playSound('win');this.showView('result');document.getElementById('finalScore').innerText=GameState.score;localStorage.removeItem('galaxiaSave');document.getElementById('feedbackText').innerText=GameState.score>200?"Excelente, comandante!":"Continue treinando!";},
+setupParticles(){const c=document.getElementById('starCanvas');const ctx=c.getContext('2d');let stars=[];function resize(){c.width=window.innerWidth;c.height=window.innerHeight;stars=Array.from({length:100},()=>({x:Math.random()*c.width,y:Math.random()*c.height,size:Math.random()*2+1,speed:Math.random()*0.5+0.2}));}function loop(){ctx.fillStyle='rgba(15,23,42,1)';ctx.fillRect(0,0,c.width,c.height);ctx.fillStyle='white';stars.forEach(s=>{ctx.beginPath();ctx.arc(s.x,s.y,s.size,0,Math.PI*2);ctx.fill();s.y+=s.speed;if(s.y>c.height)s.y=0;});requestAnimationFrame(loop);}resize();loop();window.addEventListener('resize',resize);}
+};
+window.onload=()=>App.init();
+</script>
+</body>
+</html>
